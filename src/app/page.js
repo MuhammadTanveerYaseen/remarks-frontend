@@ -1,66 +1,122 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+'use client';
+import { useState, useEffect } from 'react';
 
 export default function Home() {
+  const [remarks, setRemarks] = useState([]);
+  const [content, setContent] = useState('');
+  const [author, setAuthor] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/remarks';
+
+  // Fetch remarks
+  const fetchRemarks = async () => {
+    try {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      setRemarks(data);
+    } catch (err) {
+      console.error('Error fetching remarks:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRemarks();
+  }, []);
+
+  // Handlers
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!content.trim()) return;
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content, author: author || 'Anonymous' }),
+      });
+
+      if (res.ok) {
+        const newRemark = await res.json();
+        setRemarks([newRemark, ...remarks]);
+        setContent('');
+        setAuthor('');
+      }
+    } catch (err) {
+      console.error('Error adding remark:', err);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      const res = await fetch(`${API_URL}/${id}`, {
+        method: 'DELETE',
+      });
+
+      if (res.ok) {
+        setRemarks(remarks.filter((r) => r._id !== id));
+      }
+    } catch (err) {
+      console.error('Error deleting remark:', err);
+    }
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.js file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <main>
+      <h1 className="title">Remarks</h1>
+
+      <div className="form-container">
+        <form onSubmit={handleSubmit}>
+          <div className="input-group">
+            <label htmlFor="content">Your Remark</label>
+            <textarea
+              id="content"
+              rows="3"
+              placeholder="What's on your mind?"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              required
+            ></textarea>
+          </div>
+          <div className="input-group">
+            <label htmlFor="author">Author (Optional)</label>
+            <input
+              type="text"
+              id="author"
+              placeholder="Anonymous"
+              value={author}
+              onChange={(e) => setAuthor(e.target.value)}
             />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          </div>
+          <button type="submit" className="submit-btn">Post Remark</button>
+        </form>
+      </div>
+
+      <div className="remarks-list">
+        {loading ? (
+          <p style={{ textAlign: 'center', opacity: 0.5 }}>Loading thoughts...</p>
+        ) : remarks.length === 0 ? (
+          <p style={{ textAlign: 'center', opacity: 0.5 }}>No remarks yet. Be the first to share!</p>
+        ) : (
+          remarks.map((remark) => (
+            <div key={remark._id} className="remark-card">
+              <p className="remark-content">{remark.content}</p>
+              <div className="remark-info">
+                <span>— {remark.author}</span>
+                <span>{new Date(remark.createdAt).toLocaleDateString()}</span>
+                <button
+                  className="delete-btn"
+                  onClick={() => handleDelete(remark._id)}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </main>
   );
 }
